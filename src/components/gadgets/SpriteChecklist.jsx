@@ -16,7 +16,7 @@ const RARITY_STYLE = {
   legendary: 'text-orange-300 border-orange-700',
   mythic: 'text-amber-200 border-amber-500',
 }
-const DEFAULT_VARIANTS = ['Normal', 'Cursed', 'Fortune', 'Gold']
+const DEFAULT_VARIANTS = ['Normal', 'Cursed', 'Fortune', 'Gold', 'Infinite', 'Unvaulted']
 
 /** Fortnite sprite collection tracker: shared sprite list + everyone's personal ticks. */
 export default function SpriteChecklist() {
@@ -52,16 +52,18 @@ export default function SpriteChecklist() {
   // Live: refetch when anyone changes this data.
   useRealtime(['fortnite_sprites', 'sprite_collection'], load)
 
-  // Seasons, newest-added first; default to the newest.
+  // Seasons ordered by when their first sprite was added, newest first. The newest is the
+  // current season (the default); the rest are kept as past seasons in the catalog.
   const seasons = useMemo(() => {
-    const latest = new Map()
+    const first = new Map()
     for (const s of sprites) {
       const t = new Date(s.created_at).getTime()
-      latest.set(s.season, Math.max(latest.get(s.season) ?? 0, t))
+      first.set(s.season, Math.min(first.get(s.season) ?? Infinity, t))
     }
-    return [...latest.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name)
+    return [...first.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name)
   }, [sprites])
   const activeSeason = season || seasons[0] || ''
+  const isPastSeason = seasons.length > 1 && activeSeason !== seasons[0]
 
   const seasonSprites = useMemo(
     () =>
@@ -156,8 +158,10 @@ export default function SpriteChecklist() {
       <div className="mb-3 flex flex-wrap gap-2">
         {seasons.length > 1 && (
           <select className="input w-auto py-1 text-xs" value={activeSeason} onChange={(e) => setSeason(e.target.value)}>
-            {seasons.map((s) => (
-              <option key={s}>{s}</option>
+            {seasons.map((s, i) => (
+              <option key={s} value={s}>
+                {i === 0 ? `${s} (current)` : `${s} (past)`}
+              </option>
             ))}
           </select>
         )}
@@ -173,6 +177,15 @@ export default function SpriteChecklist() {
           Missing only
         </label>
       </div>
+
+      {isPastSeason && (
+        <p className="mb-3 flex items-center justify-between gap-2 rounded-md border border-gray-800 bg-gray-950/60 px-3 py-1.5 text-[11px] text-gray-400">
+          <span>Past season: {activeSeason}. Your ticks here are kept.</span>
+          <button className="text-indigo-300 hover:text-indigo-200" onClick={() => setSeason(seasons[0])}>
+            Current season →
+          </button>
+        </p>
+      )}
 
       {total > 0 && (
         <div className="mb-3 space-y-1">

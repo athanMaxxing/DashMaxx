@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CalendarDays, Crosshair, LogIn, Swords, Trophy, UserPlus } from 'lucide-react'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { CalendarDays, Crosshair, LogIn, Mail, Swords, Trophy, UserPlus } from 'lucide-react'
+import { authLinkError, isSupabaseConfigured, supabase } from '../lib/supabase'
 import InstallApp from '../components/InstallApp'
 
 const FEATURES = [
@@ -13,15 +13,16 @@ const FEATURES = [
 
 export default function Login() {
   const navigate = useNavigate()
-  const [mode, setMode] = useState('login') // 'login' | 'signup'
+  const [mode, setMode] = useState('login') // 'login' | 'signup' | 'forgot'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(authLinkError ? `${authLinkError.replace(/\.?$/, '.')} Request a new link if you need one.` : '')
   const [notice, setNotice] = useState('')
 
   const isSignup = mode === 'signup'
+  const isForgot = mode === 'forgot'
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -29,6 +30,15 @@ export default function Login() {
     setNotice('')
     setBusy(true)
     try {
+      if (isForgot) {
+        const { error: err } = await supabase.auth.resetPasswordForEmail(email, {
+          // The link comes back to this app, which then asks for a new password.
+          redirectTo: window.location.origin + import.meta.env.BASE_URL,
+        })
+        if (err) throw err
+        setNotice('If that email has an account, a reset link is on its way. Check your inbox.')
+        return
+      }
       if (isSignup) {
         const name = username.trim()
         if (!name) throw new Error('Pick a username.')
@@ -96,6 +106,12 @@ export default function Login() {
           )}
 
           <form onSubmit={handleSubmit} className="card space-y-4 p-6">
+            {isForgot ? (
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-semibold">Reset your password</h2>
+                <p className="text-xs text-gray-400">Enter your account email and we&apos;ll send you a link to set a new password.</p>
+              </div>
+            ) : (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-gray-950/80 p-1 ring-1 ring-white/5">
               {['login', 'signup'].map((m) => (
                 <button
@@ -113,6 +129,7 @@ export default function Login() {
                 </button>
               ))}
             </div>
+            )}
 
             {isSignup && (
               <label className="block space-y-1.5">
@@ -141,8 +158,24 @@ export default function Login() {
               />
             </label>
 
+            {!isForgot && (
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-gray-400">Password</span>
+              <span className="flex items-center justify-between text-xs font-medium text-gray-400">
+                Password
+                {!isSignup && (
+                  <button
+                    type="button"
+                    className="font-normal text-indigo-300 hover:text-indigo-200"
+                    onClick={() => {
+                      setMode('forgot')
+                      setError('')
+                      setNotice('')
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </span>
               <input
                 className="input"
                 type="password"
@@ -154,14 +187,28 @@ export default function Login() {
                 required
               />
             </label>
+            )}
 
             {error && <p className="text-sm text-rose-400">{error}</p>}
             {notice && <p className="text-sm text-emerald-400">{notice}</p>}
 
             <button type="submit" className="btn-primary w-full py-2.5" disabled={busy}>
-              {isSignup ? <UserPlus className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
-              {busy ? 'Please wait…' : isSignup ? 'Create account' : 'Log in'}
+              {isForgot ? <Mail className="h-4 w-4" /> : isSignup ? <UserPlus className="h-4 w-4" /> : <LogIn className="h-4 w-4" />}
+              {busy ? 'Please wait…' : isForgot ? 'Send reset link' : isSignup ? 'Create account' : 'Log in'}
             </button>
+            {isForgot && (
+              <button
+                type="button"
+                className="w-full text-xs text-gray-500 hover:text-gray-300"
+                onClick={() => {
+                  setMode('login')
+                  setError('')
+                  setNotice('')
+                }}
+              >
+                Back to log in
+              </button>
+            )}
           </form>
           <div className="mt-4 flex justify-center">
             <InstallApp />

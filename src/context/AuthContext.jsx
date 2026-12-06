@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { isRecoveryLink, supabase } from '../lib/supabase'
 
 const AuthContext = createContext(null)
 
@@ -7,6 +7,8 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  // True after opening a password-reset link: the app asks for a new password before anything else.
+  const [recovering, setRecovering] = useState(isRecoveryLink)
 
   useEffect(() => {
     let active = true
@@ -20,7 +22,8 @@ export function AuthProvider({ children }) {
         if (active) setLoading(false)
       })
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
       setSession(nextSession)
       setLoading(false)
     })
@@ -73,7 +76,9 @@ export function AuthProvider({ children }) {
 
   const username = profile?.username ?? user?.user_metadata?.username ?? user?.email ?? ''
 
-  const value = { session, user, profile, username, loading, signOut, updateProfile }
+  const finishRecovery = useCallback(() => setRecovering(false), [])
+
+  const value = { session, user, profile, username, loading, recovering, finishRecovery, signOut, updateProfile }
 
   return (
     <AuthContext.Provider value={value}>
