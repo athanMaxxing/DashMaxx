@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useSquadData } from '../../context/SquadDataContext'
 import { useFortniteData } from '../../context/FortniteDataContext'
 import { useRocketLeagueData } from '../../context/RocketLeagueDataContext'
-import { isWin, modeLabel } from '../../lib/overwatch'
+import { isWin, mapLabel, modeLabel } from '../../lib/overwatch'
 import { pct, totalKills } from '../../lib/fortnite'
 import { hasTeamStats, mmrHistory, playlistLabel, RANKED_PLAYLISTS, rankFor, TIER_HEX } from '../../lib/rocketleague'
 import { Chevrons, DeltaBars, GAME_COLORS, HeroPanel, ResultBars, Score, StatTile } from '../Hud'
@@ -26,7 +26,7 @@ const nameOf = (s) => s.profiles?.username ?? '?'
 function owTip(m, color = GAME_COLORS.overwatch) {
   return {
     color,
-    title: `${isWin(m.result) ? 'Win' : 'Loss'} · ${m.map}`,
+    title: `${isWin(m.result) ? 'Win' : 'Loss'} · ${mapLabel(m.map)}`,
     sub: [m.mode && modeLabel(m.mode), when(m.created_at)].filter(Boolean).join(' · '),
     lines: m.ow_match_stats.map((s) => [`${nameOf(s)}${s.hero ? ` · ${s.hero}` : ''}`, `${s.eliminations ?? 0} E / ${s.deaths ?? 0} D`]),
   }
@@ -208,7 +208,7 @@ export function OwHero() {
             <span className="lbl">{d.last.length} matches ago</span>
             {latest && (
               <span className="lbl text-orange-200">
-                Latest · {latest.map} {isWin(latest.result) ? 'W' : 'L'}
+                Latest · {mapLabel(latest.map)} {isWin(latest.result) ? 'W' : 'L'}
               </span>
             )}
           </div>

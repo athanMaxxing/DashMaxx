@@ -1,10 +1,12 @@
 /*
- * Schema (see supabase/schema.sql + 002_more_gadgets.sql):
- *   ow_matches     (id, map, result 'win'|'loss', season, mode, queue, created_by, created_at)
- *   ow_match_stats (id, match_id, player_id, hero, eliminations, deaths, damage, healing, mitigation)
+ * Schema (see supabase/schema.sql, 002_more_gadgets.sql and 014_ow_upload_api.sql):
+ *   ow_matches     (id, map (null = unknown), result 'win'|'loss', season, mode, queue, created_by, created_at)
+ *   ow_match_stats (id, match_id, player_id, hero, role 'tank'|'damage'|'support'|null,
+ *                   eliminations, assists, deaths, damage, healing, mitigation)
  */
 export const STAT_FIELDS = [
   { key: 'eliminations', label: 'Elims' },
+  { key: 'assists', label: 'Ast' },
   { key: 'deaths', label: 'Deaths' },
   { key: 'damage', label: 'Dmg' },
   { key: 'healing', label: 'Heal' },
@@ -28,7 +30,7 @@ export const OW_HEROES = [
 export const MATCH_SELECT = `
   id, map, result, season, mode, queue, created_by, created_at,
   ow_match_stats (
-    id, player_id, hero, ${STAT_FIELDS.map((f) => f.key).join(', ')},
+    id, player_id, hero, role, ${STAT_FIELDS.map((f) => f.key).join(', ')},
     profiles ( id, username )
   )
 `
@@ -65,6 +67,17 @@ export const MAP_MODES = {
 }
 
 export const OW_MAPS = Object.keys(MAP_MODES).sort((a, b) => a.localeCompare(b))
+
+// Matches uploaded by the stats reader have no map until someone sets it.
+export const mapLabel = (map) => map || 'Unknown map'
+
+export const ROLES = [
+  { value: 'tank', label: 'Tank' },
+  { value: 'damage', label: 'Damage' },
+  { value: 'support', label: 'Support' },
+]
+
+export const roleLabel = (role) => ROLES.find((r) => r.value === role)?.label ?? ''
 
 export const modeForMap = (map) => {
   const key = Object.keys(MAP_MODES).find((m) => m.toLowerCase() === String(map).trim().toLowerCase())

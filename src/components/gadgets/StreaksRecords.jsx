@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Award, TrendingDown, TrendingUp } from 'lucide-react'
 import { useSquadData } from '../../context/SquadDataContext'
-import { IMPACT_HELP, impactScore, isWin, STAT_FIELDS } from '../../lib/overwatch'
+import { IMPACT_HELP, impactScore, isWin, mapLabel, STAT_FIELDS } from '../../lib/overwatch'
 import GadgetCard, { GadgetMessage, GadgetSkeleton } from '../GadgetCard'
 
 const RECORD_FIELDS = [
@@ -97,7 +97,7 @@ export default function StreaksRecords() {
                   <p className="truncate text-sm font-medium text-gray-200">
                     {r.best.stat.profiles?.username ?? 'Unknown'}
                     <span className="ml-1.5 text-xs font-normal text-gray-500">
-                      {[r.best.stat.hero, r.best.match.map, new Date(r.best.match.created_at).toLocaleDateString()]
+                      {[r.best.stat.hero, mapLabel(r.best.match.map), new Date(r.best.match.created_at).toLocaleDateString()]
                         .filter(Boolean)
                         .join(' · ')}
                     </span>

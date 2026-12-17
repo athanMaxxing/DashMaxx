@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, ClipboardCopy, Crown, Newspaper } from 'lucide-react'
 import { useSquadData } from '../../context/SquadDataContext'
-import { IMPACT_HELP, impactScore, isWin } from '../../lib/overwatch'
+import { IMPACT_HELP, impactScore, isWin, mapLabel } from '../../lib/overwatch'
 import GadgetCard, { GadgetMessage, GadgetSkeleton } from '../GadgetCard'
 
 const dayKey = (iso) => new Date(iso).toDateString()
@@ -128,7 +128,7 @@ export default function SessionRecap() {
                   isWin(m.result) ? 'bg-green-500/15 text-green-300' : 'bg-red-500/15 text-red-300'
                 }`}
               >
-                {m.map}
+                {mapLabel(m.map)}
               </span>
             ))}
           </div>

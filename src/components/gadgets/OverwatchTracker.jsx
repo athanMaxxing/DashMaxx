@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, ChevronRight, Filter, Pencil, Plus, RefreshCw, Swords, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Filter, MapPin, Pencil, Plus, RefreshCw, Swords, Trash2, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { useSquadData } from '../../context/SquadDataContext'
@@ -9,6 +9,7 @@ import PlayerPicker from '../PlayerPicker'
 import {
   DEFAULT_SEASON,
   isWin,
+  mapLabel,
   MATCHES_CHANGED_EVENT,
   MODES,
   modeForMap,
@@ -18,12 +19,14 @@ import {
   playedTogether,
   QUEUES,
   queueLabel,
+  roleLabel,
   STAT_FIELDS,
 } from '../../lib/overwatch'
 
 const emptyPlayer = (playerId = '') => ({
   player_id: playerId,
   hero: '',
+  role: '',
   ...Object.fromEntries(STAT_FIELDS.map((f) => [f.key, ''])),
 })
 
@@ -43,10 +46,17 @@ export default function OverwatchTracker() {
   }
 
   async function removeMatch(m) {
-    if (!window.confirm(`Delete ${m.map} (${isWin(m.result) ? 'win' : 'loss'})? This can't be undone.`)) return
+    if (!window.confirm(`Delete ${mapLabel(m.map)} (${isWin(m.result) ? 'win' : 'loss'})? This can't be undone.`)) return
     const { data, error: err } = await supabase.from('ow_matches').delete().eq('id', m.id).select('id')
     if (err || !data?.length) return toast.error(err?.message ?? "You can't delete this match.")
     toast.success('Match deleted')
+    window.dispatchEvent(new Event(MATCHES_CHANGED_EVENT))
+  }
+
+  async function setMatchMap(m, value) {
+    const { error: err } = await supabase.rpc('set_ow_match_map', { p_match_id: m.id, p_map: value })
+    if (err) return toast.error(err.message)
+    toast.success(value.trim() ? 'Map set' : 'Map cleared')
     window.dispatchEvent(new Event(MATCHES_CHANGED_EVENT))
   }
   const [expandedId, setExpandedId] = useState(null)
@@ -75,6 +85,12 @@ export default function OverwatchTracker() {
         </div>
       }
     >
+      <datalist id="ow-maps">
+        {OW_MAPS.map((m) => (
+          <option key={m} value={m} />
+        ))}
+      </datalist>
+
       {showForm && (
         <MatchForm
           key={editing?.id ?? 'new'}
@@ -135,6 +151,7 @@ export default function OverwatchTracker() {
                 setShowForm(true)
               }}
               onDelete={() => removeMatch(m)}
+              onSetMap={(value) => setMatchMap(m, value)}
             />
           ))}
         </ul>
@@ -143,7 +160,7 @@ export default function OverwatchTracker() {
   )
 }
 
-function MatchRow({ match, expanded, onToggle, canManage, onEdit, onDelete }) {
+function MatchRow({ match, expanded, onToggle, canManage, onEdit, onDelete, onSetMap }) {
   const win = isWin(match.result)
   const Chevron = expanded ? ChevronDown : ChevronRight
   return (
@@ -158,7 +175,7 @@ function MatchRow({ match, expanded, onToggle, canManage, onEdit, onDelete }) {
           {win ? 'WIN' : 'LOSS'}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
-          {match.map}
+          {match.map || <span className="font-normal italic text-gray-400">{mapLabel(match.map)}</span>}
           <span className="ml-2 text-xs font-normal text-gray-500">
             {modeLabel(match.mode)}
             {match.queue === 'quickplay' && ' · QP'}
@@ -170,6 +187,7 @@ function MatchRow({ match, expanded, onToggle, canManage, onEdit, onDelete }) {
       </button>
       {expanded && (
         <div className="overflow-x-auto border-t border-gray-800 px-3 py-2">
+          <MapPicker key={match.map ?? ''} current={match.map} onSetMap={onSetMap} />
           {match.ow_match_stats.length === 0 ? (
             <p className="text-xs text-gray-500">No player stats recorded.</p>
           ) : (
@@ -189,7 +207,10 @@ function MatchRow({ match, expanded, onToggle, canManage, onEdit, onDelete }) {
                 {match.ow_match_stats.map((s) => (
                   <tr key={s.id} className="border-t border-gray-800/60">
                     <td className="py-1 font-medium text-gray-200">{s.profiles?.username ?? '—'}</td>
-                    <td className="py-1 text-gray-300">{s.hero || '—'}</td>
+                    <td className="py-1 text-gray-300">
+                      {s.hero || '—'}
+                      {s.role && <span className="ml-1 text-gray-500">{roleLabel(s.role)}</span>}
+                    </td>
                     {STAT_FIELDS.map((f) => (
                       <td key={f.key} className="py-1 text-right tabular-nums text-gray-300">
                         {s[f.key] ?? '—'}
@@ -216,6 +237,36 @@ function MatchRow({ match, expanded, onToggle, canManage, onEdit, onDelete }) {
   )
 }
 
+function MapPicker({ current, onSetMap }) {
+  const [value, setValue] = useState(current ?? '')
+  const [saving, setSaving] = useState(false)
+  const changed = value.trim() !== (current ?? '')
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setSaving(true)
+    await onSetMap(value)
+    setSaving(false)
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mb-2 flex items-center gap-2">
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+      <input
+        className="input py-1 text-xs"
+        list="ow-maps"
+        placeholder="Set map"
+        aria-label="Map"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button type="submit" className="btn-ghost shrink-0 py-1 text-xs" disabled={!changed || saving}>
+        {saving ? 'Saving…' : current && !value.trim() ? 'Clear map' : 'Set map'}
+      </button>
+    </form>
+  )
+}
+
 function MatchForm({ initial, profiles, currentUserId, defaultSeason, lastQueue, onSaved, onCancel }) {
   const [map, setMap] = useState(initial?.map ?? '')
   const [mode, setMode] = useState(initial?.mode ?? '')
@@ -233,6 +284,7 @@ function MatchForm({ initial, profiles, currentUserId, defaultSeason, lastQueue,
       ? initial.ow_match_stats.map((s) => ({
           player_id: s.player_id,
           hero: s.hero ?? '',
+          role: s.role ?? '',
           ...Object.fromEntries(STAT_FIELDS.map((f) => [f.key, s[f.key] ?? ''])),
         }))
       : [emptyPlayer(currentUserId)],
@@ -270,7 +322,7 @@ function MatchForm({ initial, profiles, currentUserId, defaultSeason, lastQueue,
 
       // 2) Build one stats row per player with the returned match id (single batched insert).
       const statRows = validPlayers.map((p) => {
-        const row = { match_id: match.id, player_id: p.player_id, hero: p.hero.trim() || null }
+        const row = { match_id: match.id, player_id: p.player_id, hero: p.hero.trim() || null, role: p.role || null }
         for (const f of STAT_FIELDS) row[f.key] = p[f.key] === '' ? null : Number(p[f.key])
         return row
       })
@@ -300,11 +352,6 @@ function MatchForm({ initial, profiles, currentUserId, defaultSeason, lastQueue,
           onChange={(e) => handleMapChange(e.target.value)}
           required
         />
-        <datalist id="ow-maps">
-          {OW_MAPS.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
         <datalist id="ow-heroes">
           {OW_HEROES.map((h) => (
             <option key={h} value={h} />
@@ -393,7 +440,7 @@ function MatchForm({ initial, profiles, currentUserId, defaultSeason, lastQueue,
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
               {STAT_FIELDS.map((f) => (
                 <input
                   key={f.key}

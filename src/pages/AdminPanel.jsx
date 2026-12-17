@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown, ChevronRight, Database, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { MATCHES_CHANGED_EVENT } from '../lib/overwatch'
+import { mapLabel, MATCHES_CHANGED_EVENT } from '../lib/overwatch'
 import { FN_MATCHES_CHANGED_EVENT } from '../lib/fortnite'
 import { playlistLabel, RL_MATCHES_CHANGED_EVENT } from '../lib/rocketleague'
 import { BOUNTIES_CHANGED_EVENT } from '../lib/time'
@@ -21,7 +21,7 @@ const DATASETS = [
     note: 'Also removes their player stats.',
     select: 'id, map, result, season, created_at',
     pk: ['id'],
-    describe: (r) => `${r.map} · ${r.result} · ${r.season ?? ''}`,
+    describe: (r) => `${mapLabel(r.map)} · ${r.result} · ${r.season ?? ''}`,
     when: (r) => r.created_at,
     event: MATCHES_CHANGED_EVENT,
   },
